@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelTrace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --paper: #ffffff;
+      --paper-subtle: #fbfaf8;
+      --line: #e2dfd7;
+      --line-soft: #eeece6;
+      --ink: #1c2127;
+      --ink-dim: #5c6570;
+      --ink-faint: #8b949e;
+      --accent: #2458a6;
+      --accent-soft: #edf3fc;
+      --ok: #1f6f43;
+      --ok-bg: #eaf6ef;
+      --warn: #9a6700;
+      --warn-bg: #fcf4e2;
+      --crit: #b42318;
+      --crit-bg: #fef0ef;
+      --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+      --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand-name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-tag { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+
+    .telemetry {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-dim);
+    }
+    .telemetry strong { color: var(--ink); font-weight: 500; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--line);
+      background: var(--paper-subtle);
+    }
+    .status-pill.ok { color: var(--ok); background: var(--ok-bg); border-color: #c8e6d4; }
+    .status-pill.crit { color: var(--crit); background: var(--crit-bg); border-color: #f4c7c3; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 24px 36px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--line-soft);
+      background: var(--paper-subtle);
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+    .card-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+    .card-body { padding: 14px 16px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { margin-bottom: 10px; }
+    label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--ink-dim);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .actions-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+    button {
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover { background: var(--paper-subtle); border-color: #c8c3b8; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover { background: #1c4685; }
+    button.danger {
+      background: var(--crit-bg);
+      border-color: #e8b4b0;
+      color: var(--crit);
+    }
+    button.danger:hover { background: #fce2e0; }
+
+    .kv { font-family: var(--mono); font-size: 12px; }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-k { color: var(--ink-dim); }
+    .kv-v { color: var(--ink); text-align: right; word-break: break-all; }
+
+    .sublabel {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      margin: 10px 0 4px;
+    }
+    .sublabel:first-child { margin-top: 0; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-dim);
+      background: var(--paper-subtle);
+      padding: 9px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+    }
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #faf9f6; }
+
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+    .dim { color: var(--ink-dim); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .b-critical { color: var(--crit); background: var(--crit-bg); }
+    .b-high { color: var(--warn); background: var(--warn-bg); }
+    .b-medium { color: var(--accent); background: var(--accent-soft); }
+    .b-low { color: var(--ink-dim); background: var(--line-soft); }
+
+    .empty {
+      padding: 22px 14px;
+      text-align: center;
+      color: var(--ink-faint);
+      font-size: 12.5px;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 1120px) { .split { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">SentinelTrace</span>
+      <span class="brand-tag">audit &amp; response</span>
+    </div>
+    <div class="telemetry">
+      <span id="chainPill" class="status-pill"><span class="dot"></span><span id="chainText">checking</span></span>
+      <span>queue <strong id="queueSize">0</strong></span>
+      <span>events <strong id="inProc">0 / 0</strong></span>
+      <span>sync <strong id="lastSync">—</strong></span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Отправка события</span>
+          <span id="toast" class="card-meta">ready</span>
+        </div>
+        <div class="card-body">
+          <div class="grid-2">
+            <div class="field">
+              <label for="actor">Пользователь</label>
+              <input id="actor" value="admin" />
+            </div>
+            <div class="field">
+              <label for="ip">IP-адрес</label>
+              <input id="ip" value="10.0.0.8" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="eventType">Тип события</label>
+              <select id="eventType">
+                <option value="login_failed">login_failed</option>
+                <option value="login_success">login_success</option>
+                <option value="forbidden_access">forbidden_access</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="source">Источник</label>
+              <input id="source" value="auth" />
+            </div>
+          </div>
+          <div class="actions-row">
+            <button class="primary" onclick="sendEvent()">Отправить</button>
+            <button class="danger" onclick="simulateBrute()">Брутфорс ×5</button>
+          </div>
+          <div class="actions-row" style="margin-top:8px;">
+            <button onclick="drainNow()">Обработать очередь</button>
+            <button onclick="verifyLedger()">Проверить хэши</button>
+            <button onclick="refreshAll()">Обновить</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Активные меры SOAR</span>
+        </div>
+        <div class="card-body">
+          <div class="sublabel">Заблокированные IP</div>
+          <div id="blockedIps" class="kv"><div class="empty">Нет активных блокировок</div></div>
+          <div class="sublabel">Отозванные сессии</div>
+          <div id="revokedActors" class="kv"><div class="empty">Нет отозванных аккаунтов</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Целостность журнала</span>
+        </div>
+        <div class="card-body kv">
+          <div class="kv-row"><span class="kv-k">Записей</span><span id="ledgerTotal" class="kv-v">0</span></div>
+          <div class="kv-row"><span class="kv-k">Сбой на seq</span><span id="ledgerBroken" class="kv-v">—</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Сработавшие правила</span>
+          <span class="card-meta"><span id="alertsCount">0</span> записей</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:76px;">Правило</th>
+              <th style="width:92px;">Уровень</th>
+              <th style="width:175px;">Объект</th>
+              <th>Причина</th>
+              <th style="width:110px;">События</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody"></tbody>
+        </table>
+      </section>
+
+      <div class="split">
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">Журнал действий SOAR</span>
+            <span class="card-meta"><span id="actionsCount">0</span></span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Действие</th>
+                <th>Цель</th>
+                <th>Истекает (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="actionsBody"></tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">Метрики конвейера</span>
+          </div>
+          <div class="card-body kv" id="statsBox"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    const setToast = (msg) => { document.getElementById("toast").textContent = msg; };
+
+    async function apiJson(path, opts) {
+      const res = await fetch(path, opts);
+      if (!res.ok) throw new Error(`${res.status}`);
+      return res.json();
+    }
+
+    async function sendEvent() {
+      try {
+        const body = {
+          timestamp: new Date().toISOString(),
+          source: document.getElementById("source").value.trim() || "auth",
+          event_type: document.getElementById("eventType").value,
+          actor: document.getElementById("actor").value.trim() || "admin",
+          ip: document.getElementById("ip").value.trim() || "10.0.0.8",
+          payload: { origin: "web-ui" }
+        };
+        await apiJson("/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        await drainNow();
+        setToast("sent");
+      } catch { setToast("error"); }
+    }
+
+    async function simulateBrute() {
+      try {
+        const actor = document.getElementById("actor").value.trim() || "admin";
+        const ip = document.getElementById("ip").value.trim() || "10.0.0.8";
+        const t0 = Date.now();
+        const events = Array.from({ length: 5 }, (_, i) => ({
+          timestamp: new Date(t0 + i * 1000).toISOString(),
+          source: "auth",
+          event_type: "login_failed",
+          actor,
+          ip,
+          payload: { attempt: i + 1 }
+        }));
+        await apiJson("/events/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ events })
+        });
+        await drainNow();
+        setToast("burst ×5");
+      } catch { setToast("error"); }
+    }
+
+    async function drainNow() {
+      await apiJson("/drain", { method: "POST" });
+      await refreshAll();
+    }
+
+    async function verifyLedger() {
+      const v = await apiJson("/ledger/verify");
+      document.getElementById("ledgerTotal").textContent = v.total_records;
+      document.getElementById("ledgerBroken").textContent = v.broken_seq ?? "—";
+      setToast(v.valid ? "verified" : "tampered");
+      await refreshAll();
+    }
+
+    function renderKv(id, obj, emptyText) {
+      const el = document.getElementById(id);
+      const entries = Object.entries(obj || {});
+      if (!entries.length) {
+        el.innerHTML = `<div class="empty">${esc(emptyText)}</div>`;
+        return;
+      }
+      el.innerHTML = entries.map(([k, v]) => `
+        <div class="kv-row">
+          <span class="kv-k">${esc(k)}</span>
+          <span class="kv-v">${esc(v)}</span>
+        </div>
+      `).join("");
+    }
+
+    async function refreshAll() {
+      try {
+        const [health, alerts, actions, soar, ledger] = await Promise.all([
+          apiJson("/health"),
+          apiJson("/alerts"),
+          apiJson("/actions"),
+          apiJson("/soar/state"),
+          apiJson("/ledger/verify")
+        ]);
+
+        const pill = document.getElementById("chainPill");
+        const txt = document.getElementById("chainText");
+        if (health.chain_valid) {
+          pill.className = "status-pill ok";
+          txt.textContent = "chain ok";
+        } else {
+          pill.className = "status-pill crit";
+          txt.textContent = `broken #${health.broken_seq}`;
+        }
+
+        const st = health.stats || {};
+        document.getElementById("queueSize").textContent = health.queue_size ?? 0;
+        document.getElementById("inProc").textContent = `${st.ingested ?? 0} / ${st.processed ?? 0}`;
+        document.getElementById("lastSync").textContent = new Date().toTimeString().slice(0, 8);
+
+        document.getElementById("ledgerTotal").textContent = ledger.total_records ?? 0;
+        document.getElementById("ledgerBroken").textContent = ledger.broken_seq ?? "—";
+
+        renderKv("blockedIps", soar.blocked_ips, "Нет активных блокировок");
+        renderKv("revokedActors", soar.revoked_actors, "Нет отозванных аккаунтов");
+        renderKv("statsBox", st, "Нет данных");
+
+        document.getElementById("alertsCount").textContent = alerts.length;
+        document.getElementById("alertsBody").innerHTML = alerts.length
+          ? alerts.slice().reverse().map((a) => `
+              <tr>
+                <td class="mono">${esc(a.rule_id)}</td>
+                <td><span class="badge b-${esc(a.severity)}">${esc(a.severity)}</span></td>
+                <td class="mono">${esc(a.actor)}<br><span class="dim">${esc(a.ip)}</span></td>
+                <td>${esc(a.reason)}</td>
+                <td class="mono dim">${esc((a.evidence_seqs || []).join(", "))}</td>
+              </tr>
+            `).join("")
+          : '<tr><td colspan="5" class="empty">Алертов пока нет</td></tr>';
+
+        document.getElementById("actionsCount").textContent = actions.length;
+        document.getElementById("actionsBody").innerHTML = actions.length
+          ? actions.slice().reverse().map((act) => `
+              <tr>
+                <td class="mono">${esc(act.action)}</td>
+                <td class="mono">${esc(act.target)}</td>
+                <td class="mono dim">${esc(act.expires_at || "—")}</td>
+              </tr>
+            `).join("")
+          : '<tr><td colspan="3" class="empty">Действий пока нет</td></tr>';
+      } catch {
+        setToast("offline");
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 3000);
+  </script>
+</body>
+</html>
